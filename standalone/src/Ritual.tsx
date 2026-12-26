@@ -1,3 +1,4 @@
+import { CircleUserRound } from "lucide-react";
 import { Cover, Theme, Password } from "./Appearance";
 import React from "react";
 import { useState, useEffect, useRef } from "react";
@@ -88,12 +89,14 @@ export default function Ritual({ request, logout, owner, db }) {
     [remove, ask] = useState(false),
     [template, hint] = useState(false);
   const [month, period] = useState(false);
+  const account = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null),
     version = useRef(0),
     lock = useRef(false),
     seq = useRef(0);
   async function read() {
     if (lock.current) return;
+    if (error && !items.length) load(true);
     const n = ++seq.current;
     try {
       const r = await request("/api", { cache: "no-store" });
@@ -120,7 +123,7 @@ export default function Ritual({ request, logout, owner, db }) {
     } catch {
       if (n === seq.current) warn("Couldn’t sync. Check your connection.");
     } finally {
-      load(false);
+      if (n === seq.current) load(false);
     }
   }
   useEffect(() => {
@@ -200,6 +203,7 @@ export default function Ritual({ request, logout, owner, db }) {
   }
   function tab(v: boolean) {
     view(v);
+    if (!v) period(false);
     move(0);
   }
   function jump(d: Date) {
@@ -247,17 +251,24 @@ export default function Ritual({ request, logout, owner, db }) {
               <ChartNoAxesColumn />
               Insights
             </button>
-            <Theme />
-            <button onClick={logout}>Sign out</button>
           </nav>
-          <button
-            className="primary"
-            disabled={loading || saving || !!error}
-            onClick={() => open()}
-          >
-            <Plus />
-            New habit
-          </button>
+          <div className="actions">
+            <Theme />
+            <button
+              aria-label="Account settings"
+              onClick={() => account.current?.showModal()}
+            >
+              <CircleUserRound />
+            </button>
+            <button
+              className="primary"
+              disabled={loading || saving || !!error}
+              onClick={() => open()}
+            >
+              <Plus />
+              New habit
+            </button>
+          </div>
         </div>
       </header>
       <main>
@@ -268,8 +279,10 @@ export default function Ritual({ request, logout, owner, db }) {
           </div>
         )}
         {loading ? (
-          <p role="status">Loading your habits…</p>
-        ) : (
+          <section className="waiting" role="status">
+            Loading your habits…
+          </section>
+        ) : error && !items.length ? null : (
           <>
             <Cover db={db} owner={owner}>
               <small>
@@ -287,7 +300,8 @@ export default function Ritual({ request, logout, owner, db }) {
                 {total ? (
                   <>
                     {" "}
-                    {num} <span>of</span> {total} habits
+                    {num} <span>of</span> {total}{" "}
+                    {stats ? "check-ins" : total === 1 ? "habit" : "habits"}
                   </>
                 ) : items.length ? (
                   "Rest day"
@@ -307,17 +321,17 @@ export default function Ritual({ request, logout, owner, db }) {
                       : Math.round((100 * num) / total) + "% complete") +
                     (stats
                       ? month
-                        ? " · Selected month"
-                        : " · Selected week"
+                        ? " · Monthly total"
+                        : " · Weekly total"
                       : offset
                         ? ""
                         : " today")
                   : items.length
                     ? "No habits scheduled"
-                    : "Add your first habit below"}
+                    : "Choose New habit to begin"}
               </p>
             </Cover>
-            <div className="heading">
+            <div className="heading toolbar">
               <div className="switch">
                 <button aria-pressed={!month} onClick={() => period(false)}>
                   Week
@@ -327,24 +341,24 @@ export default function Ritual({ request, logout, owner, db }) {
                 </button>
               </div>
               {controls}
+              <h2 className="range">
+                {month
+                  ? first.toLocaleDateString("en-US", {
+                      month: "long",
+                      year: "numeric",
+                    })
+                  : dates[0].toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                    }) +
+                    " – " +
+                    dates[6].toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+              </h2>
             </div>
-            <h2 className="range">
-              {month
-                ? first.toLocaleDateString("en-US", {
-                    month: "long",
-                    year: "numeric",
-                  })
-                : dates[0].toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  }) +
-                  " – " +
-                  dates[6].toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-            </h2>
             {!stats && (
               <div className={"week " + (month ? "month" : "")}>
                 {month && names.map((n) => <span key={n}>{n}</span>)}
@@ -385,8 +399,23 @@ export default function Ritual({ request, logout, owner, db }) {
             )}
             {stats ? (
               <>
-                <p>Daily completion · Select a bar to see that day.</p>
-                <div className="plot">
+                <p className="guide">
+                  {total
+                    ? "Daily completion · Select a day for details"
+                    : "No scheduled habits in this period."}
+                </p>
+                <div
+                  className={month ? "plot monthly" : "plot"}
+                  role="group"
+                  aria-label="Daily completion percentages"
+                  style={{ "--start": index(first) + 1 } as React.CSSProperties}
+                >
+                  {month &&
+                    names.map((n) => (
+                      <span className="dow" key={n}>
+                        {n}
+                      </span>
+                    ))}
                   {dates.map((d) => {
                     let n = list(d).length,
                       c = count(d),
@@ -404,7 +433,13 @@ export default function Ritual({ request, logout, owner, db }) {
                         }}
                       >
                         <small>{future || !n ? "–" : pct + "%"}</small>
-                        <div className="column">
+                        <div
+                          className="column"
+                          style={
+                            { "--amount": pct + "%" } as React.CSSProperties
+                          }
+                          data-unused={!n || future}
+                        >
                           <div style={{ height: pct + "%" }} />
                         </div>
                         <span>{month ? d.getDate() : names[index(d)]}</span>
@@ -427,7 +462,16 @@ export default function Ritual({ request, logout, owner, db }) {
                         <PencilLine />
                       </button>
                       <Glyph i={h.icon} />
-                      <b>{h.name}</b>
+                      <b>
+                        {h.name}
+                        <progress
+                          aria-label={h.name + " completion"}
+                          value={
+                            due.filter((d) => h.done.includes(key(d))).length
+                          }
+                          max={due.length || 1}
+                        />
+                      </b>
                       <span>
                         {due.filter((d) => h.done.includes(key(d))).length} /{" "}
                         {due.length}
@@ -445,6 +489,7 @@ export default function Ritual({ request, logout, owner, db }) {
                     <div key={i} className={"row " + (done ? "done" : "")}>
                       <button
                         className="toggle"
+                        title={done ? "Undo completion" : "Mark complete"}
                         aria-pressed={done}
                         disabled={saving || !!error}
                         onClick={() =>
@@ -491,8 +536,17 @@ export default function Ritual({ request, logout, owner, db }) {
                   <p>
                     {offset
                       ? "No habits scheduled for this date."
-                      : "Use New habit to add a routine."}
+                      : "No habits scheduled today."}
                   </p>
+                )}
+                {!items.length && (
+                  <button
+                    className="primary"
+                    disabled={saving || !!error}
+                    onClick={() => open()}
+                  >
+                    Create your first habit
+                  </button>
                 )}
                 {template && (
                   <p>
@@ -504,7 +558,18 @@ export default function Ritual({ request, logout, owner, db }) {
             )}
           </>
         )}
-        <Password db={db} />
+        <dialog ref={account} aria-label="Account settings">
+          <div className="heading">
+            <h2>Account</h2>
+            <button aria-label="Close" onClick={() => account.current?.close()}>
+              <X />
+            </button>
+          </div>
+          <Password db={db} />
+          <button className="exit" onClick={logout}>
+            Sign out
+          </button>
+        </dialog>
       </main>
       <dialog ref={dialog} aria-labelledby="title">
         <form
@@ -548,7 +613,7 @@ export default function Ritual({ request, logout, owner, db }) {
                 />
               </label>
               Icon
-              <div className="choices">
+              <div className="choices" role="group" aria-label="Icon">
                 {labels.map((l, i) => (
                   <button
                     type="button"
@@ -562,7 +627,7 @@ export default function Ritual({ request, logout, owner, db }) {
                 ))}
               </div>
               Repeat
-              <div className="choices">
+              <div className="choices" role="group" aria-label="Repeat days">
                 {names.map((l, i) => (
                   <button
                     key={l}
@@ -582,7 +647,10 @@ export default function Ritual({ request, logout, owner, db }) {
                   </button>
                 ))}
               </div>
-              {id >= 0 && <p>Changing days also updates past weekly totals.</p>}
+              {!draft.days.length && (
+                <p role="status">Select at least one day.</p>
+              )}
+              {id >= 0 && <p>Changing days also updates previous totals.</p>}
             </>
           )}
           <div className="heading">

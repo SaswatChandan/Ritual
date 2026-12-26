@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import Ritual from "./Ritual";
 import "./globals.css";
+import "./finish.css";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -82,7 +83,12 @@ function App() {
       setBusy(false);
     }
   }
-  if (user === undefined) return <main>Loading…</main>;
+  if (user === undefined)
+    return (
+      <main role="status" className="waiting">
+        Opening Ritual…
+      </main>
+    );
   if (user)
     return (
       <Ritual
@@ -94,10 +100,12 @@ function App() {
       />
     );
   return (
-    <main>
+    <main className="entry">
       <section className="hero">
-        <h1>Ritual</h1>
-        <p>Your daily habits</p>
+        <h1>
+          <img src="/favicon.svg" alt="" width="44" /> Ritual
+        </h1>
+        <p>Your daily habit tracker</p>
         <div className="covers">
           <Theme />
         </div>
@@ -128,10 +136,10 @@ function App() {
         </h2>
         <p>
           {mode === "Email link"
-            ? "For existing project team members only. If you used a link before, set a password after signing in."
+            ? "Available to existing team members only. You can set a password after signing in."
             : mode === "Register"
-              ? "Use your own email. Addresses are unverified. Save your password — email recovery is unavailable."
-              : "New here? Choose Register. Previously used a magic link? Choose Email link."}
+              ? "Use your own email. We can’t verify addresses or send password resets, so save your password."
+              : "Sign in to pick up where you left off."}
         </p>
         <label>
           Email address
