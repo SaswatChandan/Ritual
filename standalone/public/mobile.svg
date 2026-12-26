@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="180" viewBox="0 0 1000 180" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffb497"/><stop offset=".7" stop-color="#ffe4aa"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#fff0df"/><stop offset=".31" stop-color="#fff0df"/><stop offset=".68" stop-color="#fff0df" stop-opacity="0"/></linearGradient>
+<filter id="grain"><feTurbulence baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0H1000V180H0Z"/>
+<ellipse cx="745" cy="97" rx="73" ry="48" fill="#fff8cf"/>
+<path fill="#f99d6b" d="M200 90L390 70L453 82L529 57L560 63L585 61L700 105L800 82L864 50L886 55L960 22L1000 30V180H200Z"/>
+<path fill="#eb7b53" d="M200 60Q350 45 510 104T740 113L812 97L875 72L906 71L1000 42V180H200Z"/>
+<path fill="#bc5351" d="M200 110Q380 51 545 108T852 125L965 79L1000 77V180H200Z"/>
+<path fill="#773e49" d="M450 180Q600 140 733 145T1000 93V180Z"/>
+<path fill="#412e3c" d="M710 180Q810 166 882 140T1000 122V180Z"/>
+<path fill="url(#fade)" d="M0 0H1000V180H0Z"/>
+<path filter="url(#grain)" opacity=".15" d="M0 0H1000V180H0Z"/>
+<path fill="none" stroke="#703e31" stroke-width="1.7" d="M603 39q6 -1 10 5q2 -6 9 -7M638 26q5 0 7 4q2 -5 7 -5M646 52q4 0 6 3q2 -4 6 -4"/>
+</svg>
