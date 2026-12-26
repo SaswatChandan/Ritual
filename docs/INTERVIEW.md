@@ -1,5 +1,7 @@
 # Ritual | Interview questions and concise answers
 
+My recommendation: Focus particularly on questions 10, 18, 24, 25, 27 and 32. These demonstrate engineering understanding beyond basic CRUD development. 
+
 [Live app](https://ritual-saswat.vercel.app) · [Deployed source](../standalone/) · [Database schema](../standalone/schema.sql)
 
 Based on [revision 03bd21a](https://github.com/SaswatChandan/Ritual/tree/03bd21a2fdcf8f39258400331e4ae35708842ecb/standalone). Use these answers as rehearsal notes. Describe only work you can demonstrate, and distinguish AI-assisted implementation from decisions you made yourself.
