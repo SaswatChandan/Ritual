@@ -75,7 +75,8 @@ type Habit = {
       value: number;
       unit: string;
       studyMinutes: number;
-      previous: number | null;
+      previous?: number | null;
+      history?: number[];
     }
   >;
   emoji?: string;
@@ -685,7 +686,16 @@ export default function Ritual({ request, logout, owner, db }) {
                           )}
                           <b>
                             {h.name}
-                            <small>
+                            <small
+                              className={
+                                m &&
+                                !h.once &&
+                                h.days.length === 7 &&
+                                !parseGoal(h.goal).upper
+                                  ? "dailyLabel"
+                                  : undefined
+                              }
+                            >
                               {(!m || parseGoal(h.goal).upper) &&
                               h.goal &&
                               h.goal !== "Daily"

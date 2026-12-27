@@ -124,3 +124,103 @@
     font-size: 13px;
   }
 }
+.dragline.habit .row,
+.dragline.habit .toggle {
+  min-height: 60px;
+}
+.dragline.habit .toggle {
+  padding-block: 7px;
+}
+.dragline.habit .glyph {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.dragline.habit .row small {
+  margin-top: 2px;
+}
+.measured {
+  position: relative;
+}
+.measured .toggle b {
+  margin-right: clamp(220px, 30vw, 320px);
+}
+.measured .meter {
+  padding: 0;
+}
+.meter .reading {
+  position: absolute;
+  top: 8px;
+  right: 112px;
+  width: clamp(220px, 30vw, 320px);
+  display: grid;
+  grid-template-columns: 1fr 18px;
+  gap: 5px 10px;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.amountLine {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.meter .reading svg {
+  grid-column: 2;
+  grid-row: 1/3;
+  transition: transform 0.16s;
+}
+.meter .reading[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.meter .reading progress {
+  height: 4px;
+  margin: 0;
+}
+.measured .increments {
+  justify-content: flex-end;
+  padding: 0 110px 10px 0;
+}
+@media (max-width: 740px) {
+  .measured .toggle b {
+    margin-right: 0;
+  }
+  .measured .row .dailyLabel {
+    display: none;
+  }
+  .dragline .measured .row,
+  .dragline .measured .toggle {
+    min-height: 46px;
+  }
+  .measured .meter .reading {
+    position: static;
+    width: 100%;
+    padding: 5px 6px 9px;
+    display: flex;
+    min-height: 38px;
+    gap: 8px;
+    font-size: 12px;
+    text-align: left;
+  }
+  .meter .reading .amountLine {
+    display: contents;
+  }
+  .meter .reading strong {
+    order: 2;
+  }
+  .meter .reading svg {
+    order: 3;
+    flex: none;
+  }
+  .meter .reading progress {
+    flex: 1;
+    min-width: 28px;
+    width: auto;
+    order: 1;
+  }
+  .measured .increments {
+    justify-content: flex-start;
+    padding: 0 0 9px;
+  }
+}

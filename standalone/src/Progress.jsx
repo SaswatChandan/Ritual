@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
-import { X, ChartNoAxesColumn } from "lucide-react";
+import { ChevronDown, X, ChartNoAxesColumn } from "lucide-react";
 import "./progress.css";
 
 const options = {
@@ -29,7 +29,26 @@ export function measure(h, date, goal, study) {
   const value =
     record?.unit === unit ? record.value : h.done.includes(date) ? target : 0;
   const [label, ...steps] = options[unit];
-  return { unit, target, value, label, steps, study: study && clockUnit(unit) };
+  // Older entries retained only one prior total.
+  const history =
+    record?.unit === unit && Array.isArray(record.history)
+      ? record.history
+      : record?.unit === unit && record.previous != null
+        ? record.previous
+          ? [0, record.previous]
+          : [0]
+        : value
+          ? [0]
+          : [];
+  return {
+    history,
+    unit,
+    target,
+    value,
+    label,
+    steps,
+    study: study && clockUnit(unit),
+  };
 }
 export function recordAmount(h, date, m, value, previous) {
   value = round(value);
@@ -38,7 +57,12 @@ export function recordAmount(h, date, m, value, previous) {
   const entry = {
     value,
     unit: m.unit,
-    previous,
+    history:
+      previous === null
+        ? m.history.slice(0, -1)
+        : value === m.value
+          ? m.history
+          : [...m.history, m.value],
     studyMinutes: m.study ? round(value * (m.unit === "hours" ? 60 : 1)) : 0,
   };
   return { ...h, done, amounts: { ...h.amounts, [date]: entry } };
@@ -55,46 +79,56 @@ export function Meter({ h, date, m, disabled, update }) {
   const { value, target, unit, label, steps } = m;
   const pct =
     value >= target ? 100 : Math.min(99, Math.round((value / target) * 100));
-  const previous = h.amounts?.[date]?.previous;
+  const previous = m.history.at(-1);
+  const [expanded, expand] = useState(false);
   const whole = unit === "questions" || unit === "count";
   const text = value + " / " + target + (label ? " " + label : "");
   return (
     <div className="meter" role="group" aria-label={"Progress for " + h.name}>
-      <div className="reading" aria-live="polite">
-        <span>{text}</span>
-        <strong>{pct}%</strong>
-      </div>
-      <progress
-        value={Math.min(value, target)}
-        max={target}
-        aria-label={h.name + " progress"}
-      />
-      <div className="increments">
-        {steps.map((step) => (
+      <button
+        className="reading"
+        aria-expanded={expanded}
+        onClick={() => expand(!expanded)}
+      >
+        <span aria-live="polite" className="amountLine">
+          <span>{text}</span>
+          <strong>{pct}%</strong>
+        </span>
+        <progress
+          value={Math.min(value, target)}
+          max={target}
+          aria-label={h.name + " progress"}
+        />
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {expanded && (
+        <div className="increments">
+          {steps.map((step) => (
+            <button
+              key={step}
+              disabled={disabled}
+              onClick={() => update(round(value + step), value)}
+            >
+              {display(step, unit, label)}
+            </button>
+          ))}
           <button
-            key={step}
             disabled={disabled}
-            onClick={() => update(round(value + step), value)}
+            onClick={() => {
+              type("");
+              choose("add");
+              ref.current.showModal();
+            }}
           >
-            {display(step, unit, label)}
+            Custom
           </button>
-        ))}
-        <button
-          disabled={disabled}
-          onClick={() => {
-            type("");
-            choose("add");
-            ref.current.showModal();
-          }}
-        >
-          Custom
-        </button>
-        {previous != null && (
-          <button disabled={disabled} onClick={() => update(previous, null)}>
-            Undo
-          </button>
-        )}
-      </div>
+          {previous != null && (
+            <button disabled={disabled} onClick={() => update(previous, null)}>
+              Undo
+            </button>
+          )}
+        </div>
+      )}
       <dialog ref={ref} aria-label={"Log " + h.name}>
         <form
           onSubmit={(e) => {
