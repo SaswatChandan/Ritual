@@ -1,0 +1,126 @@
+.measured {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid #8884;
+}
+.measured .row {
+  border: 0;
+}
+.meter {
+  padding: 0 56px 14px 64px;
+}
+.reading,
+.increments,
+.report dl div,
+.report summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reading,
+.report dl div {
+  justify-content: space-between;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.meter progress {
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  accent-color: #299671;
+  display: block;
+  margin: 8px 0;
+}
+.increments {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.increments button {
+  background: #8789901a;
+  min-height: 40px;
+  font-size: 13px;
+  padding: 0 12px;
+}
+.increments button:hover {
+  background: #87899036;
+}
+.meter .switch {
+  margin-bottom: 15px;
+}
+.meter h2 {
+  overflow-wrap: anywhere;
+}
+.studyFlag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.studyFlag input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #298462;
+}
+.report {
+  border-block: 1px solid #8884;
+  margin: 18px 0;
+  padding: 12px 0;
+}
+.report summary {
+  font-weight: 650;
+  font-size: 18px;
+  min-height: 44px;
+}
+.report summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.report[open] summary:after {
+  content: "−";
+}
+.report select {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #8885;
+  border-radius: 9px;
+  padding: 10px;
+  max-width: 100%;
+}
+[data-theme="dark"] .report select {
+  background: #262932;
+  color: #f6f7fb;
+}
+.report dl div {
+  padding: 10px 0;
+  border-bottom: 1px solid #8882;
+}
+.report dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  max-width: 58%;
+  overflow-wrap: anywhere;
+}
+.report p {
+  font-size: 13px;
+  margin: 12px 0;
+}
+@media (max-width: 650px) {
+  .meter {
+    padding: 0 0 12px 4px;
+  }
+  .increments {
+    gap: 4px;
+  }
+  .increments button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .reading {
+    font-size: 13px;
+  }
+}

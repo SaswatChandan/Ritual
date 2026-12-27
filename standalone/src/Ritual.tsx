@@ -1,3 +1,11 @@
+import {
+  Meter,
+  Reports,
+  measure,
+  recordAmount,
+  clockUnit,
+  isStudy,
+} from "./Progress";
 import { Groups, initial, ordered } from "./Groups";
 import { CircleUserRound } from "lucide-react";
 import { Cover, Theme, Password } from "./Appearance";
@@ -60,6 +68,16 @@ type Habit = {
   group: string;
   once?: string;
   goal?: string;
+  study?: boolean;
+  amounts?: Record<
+    string,
+    {
+      value: number;
+      unit: string;
+      studyMinutes: number;
+      previous: number | null;
+    }
+  >;
   emoji?: string;
   name: string;
   icon: number;
@@ -506,6 +524,7 @@ export default function Ritual({ request, logout, owner, db }) {
             )}
             {stats ? (
               <>
+                <Reports db={db} owner={owner} />
                 <p className="guide">
                   {total
                     ? "Daily completion · Select a day for details"
@@ -613,26 +632,45 @@ export default function Ritual({ request, logout, owner, db }) {
                   {(h, organizing) => {
                     const i = items.indexOf(h),
                       done = h.done.includes(k);
-                    return (
+                    const m =
+                      !organizing &&
+                      measure(h, k, parseGoal(h.goal), isStudy(h, groups));
+                    const update = (value: number, previous: number | null) =>
+                      save(
+                        items.map((x) =>
+                          x === h ? recordAmount(h, k, m, value, previous) : x,
+                        ),
+                      );
+                    const row = (
                       <div key={i} className={"row " + (done ? "done" : "")}>
                         <button
                           className="toggle"
-                          title={done ? "Undo completion" : "Mark complete"}
+                          title={
+                            m
+                              ? done
+                                ? "Reset amount"
+                                : "Fill to target"
+                              : done
+                                ? "Undo completion"
+                                : "Mark complete"
+                          }
                           aria-pressed={done}
                           disabled={saving || !!error || organizing}
                           onClick={() =>
-                            save(
-                              items.map((x) =>
-                                x !== h
-                                  ? x
-                                  : {
-                                      ...x,
-                                      done: done
-                                        ? h.done.filter((t) => t !== k)
-                                        : [...h.done, k],
-                                    },
-                              ),
-                            )
+                            m
+                              ? update(done ? 0 : m.target, m.value)
+                              : save(
+                                  items.map((x) =>
+                                    x !== h
+                                      ? x
+                                      : {
+                                          ...x,
+                                          done: done
+                                            ? h.done.filter((t) => t !== k)
+                                            : [...h.done, k],
+                                        },
+                                  ),
+                                )
                           }
                         >
                           {h.emoji ? (
@@ -648,7 +686,9 @@ export default function Ritual({ request, logout, owner, db }) {
                           <b>
                             {h.name}
                             <small>
-                              {h.goal && h.goal !== "Daily"
+                              {(!m || parseGoal(h.goal).upper) &&
+                              h.goal &&
+                              h.goal !== "Daily"
                                 ? h.goal + " · "
                                 : ""}
                               {h.once
@@ -681,6 +721,21 @@ export default function Ritual({ request, logout, owner, db }) {
                           <PencilLine />
                         </button>
                       </div>
+                    );
+                    return m ? (
+                      <div className="measured">
+                        {row}
+                        <Meter
+                          key={k}
+                          h={h}
+                          date={k}
+                          m={m}
+                          disabled={saving || !!error}
+                          update={update}
+                        />
+                      </div>
+                    ) : (
+                      row
                     );
                   }}
                 </Groups>
@@ -915,6 +970,18 @@ export default function Ritual({ request, logout, owner, db }) {
                     </label>
                   )}
                 </div>
+              )}
+              {clockUnit(target.unit) && (
+                <label className="studyFlag">
+                  <input
+                    type="checkbox"
+                    checked={isStudy(draft, groups)}
+                    onChange={(e) =>
+                      edit({ ...draft, study: e.target.checked })
+                    }
+                  />
+                  Include in weekly study time
+                </label>
               )}
               {weekly && (
                 <p role="status">
