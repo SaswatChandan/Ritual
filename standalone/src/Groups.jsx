@@ -134,12 +134,23 @@ export function Groups({
     [all, show] = useState(false),
     [ghost, drag] = useState("");
   const dialog = useRef(null);
+  const [deleting, confirmDelete] = useState(false);
+  const affected = items.filter((h) => h.group === editing?.id);
+  const checks = affected.reduce((n, h) => n + h.done.length, 0);
+  function deleteGroup() {
+    const remaining = groups.filter((g) => g.id !== editing.id);
+    commit(
+      items.filter((h) => h.group !== editing.id),
+      remaining.length ? remaining : [initial],
+    );
+  }
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboard }),
   );
   const used = groups.some((g) => g.plan) || items.some((h) => h.plan);
   function form(g) {
+    confirmDelete(false);
     setEditing(g);
     setTitle(g?.name || "");
     dialog.current.showModal();
@@ -236,7 +247,11 @@ export function Groups({
       )}
       <DndContext
         sensors={sensors}
-        autoScroll={{ threshold: { x: 0.03, y: 0.035 }, acceleration: 4, interval: 12 }}
+        autoScroll={{
+          threshold: { x: 0.03, y: 0.035 },
+          acceleration: 4,
+          interval: 12,
+        }}
         collisionDetection={(args) => {
           const targets = args.droppableContainers.filter(
             (n) =>
@@ -317,17 +332,46 @@ export function Groups({
       >
         <div className="heading">
           <h2>
-            {editing === "plan"
-              ? "GATE 2027 plan"
-              : editing
-                ? "Edit heading"
-                : "New heading"}
+            {deleting
+              ? "Delete heading?"
+              : editing === "plan"
+                ? "GATE 2027 plan"
+                : editing
+                  ? "Edit heading"
+                  : "New heading"}
           </h2>
           <button aria-label="Close" onClick={() => dialog.current.close()}>
             <X />
           </button>
         </div>
-        {editing === "plan" ? (
+        {deleting ? (
+          <div>
+            <p
+              role="alert"
+              style={{ display: "block", overflowWrap: "anywhere" }}
+            >
+              This permanently deletes{" "}
+              <strong style={{ display: "inline" }}>{editing.name}</strong>,
+              including {affected.length}{" "}
+              {affected.length === 1 ? "habit" : "habits"} and {checks}{" "}
+              {checks === 1 ? "check-in" : "check-ins"} across all dates. This
+              cannot be undone.
+            </p>
+            {groups.length === 1 && (
+              <p>An empty “My habits” heading will remain.</p>
+            )}
+            <button
+              autoFocus
+              className="primary"
+              onClick={() => confirmDelete(false)}
+            >
+              Cancel
+            </button>
+            <button className="exit" disabled={disabled} onClick={deleteGroup}>
+              Delete permanently
+            </button>
+          </div>
+        ) : editing === "plan" ? (
           <>
             <p>
               Add 18 habits across four headings.{" "}
@@ -412,6 +456,16 @@ export function Groups({
             <button className="primary" disabled={disabled || invalid}>
               Save heading
             </button>
+            {editing && (
+              <button
+                className="exit"
+                type="button"
+                disabled={disabled}
+                onClick={() => confirmDelete(true)}
+              >
+                Delete heading and habits
+              </button>
+            )}
           </form>
         )}
       </dialog>
