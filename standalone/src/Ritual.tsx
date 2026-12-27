@@ -1,3 +1,4 @@
+import { Groups, initial, ordered } from "./Groups";
 import { CircleUserRound } from "lucide-react";
 import { Cover, Theme, Password } from "./Appearance";
 import React from "react";
@@ -55,6 +56,10 @@ function shift(d: Date, n: number) {
 }
 const index = (d: Date) => (d.getDay() + 6) % 7;
 type Habit = {
+  id: string;
+  group: string;
+  goal?: string;
+  emoji?: string;
   name: string;
   icon: number;
   days: number[];
@@ -62,6 +67,8 @@ type Habit = {
   start: string;
 };
 const fresh = (name = "", icon = 0): Habit => ({
+  id: crypto.randomUUID(),
+  group: initial.id,
   name,
   icon,
   days: week,
@@ -88,6 +95,7 @@ export default function Ritual({ request, logout, owner, db }) {
     [id, select] = useState(-1),
     [remove, ask] = useState(false),
     [template, hint] = useState(false);
+  const [groups, setGroups] = useState([initial]);
   const [month, period] = useState(false);
   const account = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null),
@@ -103,12 +111,19 @@ export default function Ritual({ request, logout, owner, db }) {
       if (!r.ok) throw Error();
       const data = (await r.json()) as {
         items: Habit[] | null;
+        headings?: typeof groups;
         version: number;
       };
       if (n !== seq.current) return;
       version.current = data.version;
+      const heads = data.headings?.length ? data.headings : [initial];
+      setGroups(heads);
       set(
-        data.items ??
+        data.items?.map((h) => ({
+          ...h,
+          id: h.id || crypto.randomUUID(),
+          group: heads.some((g) => g.id === h.group) ? h.group : heads[0].id,
+        })) ??
           [
             "Drink water",
             "Work out",
@@ -129,7 +144,7 @@ export default function Ritual({ request, logout, owner, db }) {
   useEffect(() => {
     read();
     function sync() {
-      if (!dialog.current?.open) read();
+      if (!document.querySelector("dialog[open],.moving")) read();
     }
     window.addEventListener("focus", sync);
     const t = setInterval(() => clock(new Date()), 30000);
@@ -165,24 +180,30 @@ export default function Ritual({ request, logout, owner, db }) {
         )
       : rows.length,
     num = stats ? dates.reduce((s, d) => s + count(d), 0) : count(date);
-  async function save(next: Habit[]) {
+  async function save(next: Habit[], heads = groups) {
     if (lock.current) return;
     lock.current = true;
     seq.current++;
     busy(true);
+    setGroups(heads);
     set(next);
     warn("");
     try {
       const r = await request("/api", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: next, version: version.current }),
+        body: JSON.stringify({
+          items: next,
+          headings: heads,
+          version: version.current,
+        }),
       });
       if (!r.ok) throw Error(String(r.status));
       version.current++;
       hint(false);
       dialog.current?.close();
     } catch (e) {
+      setGroups(groups);
       set(items);
       dialog.current?.close();
       warn(
@@ -195,9 +216,9 @@ export default function Ritual({ request, logout, owner, db }) {
       busy(false);
     }
   }
-  function open(i = -1) {
+  function open(i = -1, group = groups[0].id) {
     select(i);
-    edit(items[i] ?? fresh());
+    edit(items[i] ?? { ...fresh(), group });
     ask(false);
     dialog.current?.showModal();
   }
@@ -448,97 +469,126 @@ export default function Ritual({ request, logout, owner, db }) {
                   })}
                 </div>
                 <h2>{month ? "Monthly" : "Weekly"} breakdown</h2>
-                {items.map((h, i) => {
-                  const due = dates.filter(
-                    (d) => key(d) <= key(today) && list(d).includes(h),
-                  );
-                  return (
-                    <div className="row" key={i}>
-                      <button
-                        disabled={saving || !!error}
-                        aria-label={"Edit " + h.name}
-                        onClick={() => open(i)}
-                      >
-                        <PencilLine />
-                      </button>
-                      <Glyph i={h.icon} />
-                      <b>
-                        {h.name}
-                        <progress
-                          aria-label={h.name + " completion"}
-                          value={
-                            due.filter((d) => h.done.includes(key(d))).length
-                          }
-                          max={due.length || 1}
-                        />
-                      </b>
-                      <span>
-                        {due.filter((d) => h.done.includes(key(d))).length} /{" "}
-                        {due.length}
-                      </span>
-                    </div>
-                  );
-                })}
+                {groups.map((g) => (
+                  <React.Fragment key={g.id}>
+                    <h3 className="statsHead">{g.name}</h3>
+                    {items.map((h, i) => {
+                      if (h.group !== g.id) return null;
+                      const due = dates.filter(
+                        (d) => key(d) <= key(today) && list(d).includes(h),
+                      );
+                      return (
+                        <div className="row" key={i}>
+                          <button
+                            disabled={saving || !!error}
+                            aria-label={"Edit " + h.name}
+                            onClick={() => open(i)}
+                          >
+                            <PencilLine />
+                          </button>
+                          {h.emoji ? (
+                            <span
+                              className="glyph customEmoji"
+                              aria-hidden="true"
+                            >
+                              {h.emoji}
+                            </span>
+                          ) : (
+                            <Glyph i={h.icon} />
+                          )}
+                          <b>
+                            {h.name}
+                            <progress
+                              aria-label={h.name + " completion"}
+                              value={
+                                due.filter((d) => h.done.includes(key(d)))
+                                  .length
+                              }
+                              max={due.length || 1}
+                            />
+                          </b>
+                          <span>
+                            {due.filter((d) => h.done.includes(key(d))).length}{" "}
+                            / {due.length}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </>
             ) : (
               <>
-                {rows.map((h) => {
-                  const i = items.indexOf(h),
-                    done = h.done.includes(k);
-                  return (
-                    <div key={i} className={"row " + (done ? "done" : "")}>
-                      <button
-                        className="toggle"
-                        title={done ? "Undo completion" : "Mark complete"}
-                        aria-pressed={done}
-                        disabled={saving || !!error}
-                        onClick={() =>
-                          save(
-                            items.map((x) =>
-                              x !== h
-                                ? x
-                                : {
-                                    ...x,
-                                    done: done
-                                      ? h.done.filter((t) => t !== k)
-                                      : [...h.done, k],
-                                  },
-                            ),
-                          )
-                        }
-                      >
-                        <Glyph i={h.icon} />
-                        <b>
-                          {h.name}
-                          <small>
-                            {h.days.length === 7
-                              ? "Every day"
-                              : names
-                                  .filter((_, j) => h.days.includes(j))
-                                  .join(", ")}
-                          </small>
-                        </b>
-                        <span className="check">
-                          {done && <Check size={18} />}
-                        </span>
-                      </button>
-                      <button
-                        aria-label={"Edit " + h.name}
-                        disabled={saving || !!error}
-                        onClick={() => open(i)}
-                      >
-                        <PencilLine />
-                      </button>
-                    </div>
-                  );
-                })}
-                {!rows.length && (
-                  <p>
-                    {offset
-                      ? "No habits scheduled for this date."
-                      : "No habits scheduled today."}
-                  </p>
-                )}
+                <Groups
+                  {...{ items, groups, rows, save, open, fresh, template }}
+                  disabled={saving || !!error}
+                  day={k}
+                >
+                  {(h, organizing) => {
+                    const i = items.indexOf(h),
+                      done = h.done.includes(k);
+                    return (
+                      <div key={i} className={"row " + (done ? "done" : "")}>
+                        <button
+                          className="toggle"
+                          title={done ? "Undo completion" : "Mark complete"}
+                          aria-pressed={done}
+                          disabled={saving || !!error || organizing}
+                          onClick={() =>
+                            save(
+                              items.map((x) =>
+                                x !== h
+                                  ? x
+                                  : {
+                                      ...x,
+                                      done: done
+                                        ? h.done.filter((t) => t !== k)
+                                        : [...h.done, k],
+                                    },
+                              ),
+                            )
+                          }
+                        >
+                          {h.emoji ? (
+                            <span
+                              className="glyph customEmoji"
+                              aria-hidden="true"
+                            >
+                              {h.emoji}
+                            </span>
+                          ) : (
+                            <Glyph i={h.icon} />
+                          )}
+                          <b>
+                            {h.name}
+                            <small>
+                              {h.goal && h.goal !== "Daily"
+                                ? h.goal + " · "
+                                : ""}
+                              {h.days.length === 7
+                                ? "Every day"
+                                : names
+                                    .filter((_, j) => h.days.includes(j))
+                                    .join(", ")}
+                            </small>
+                          </b>
+                          {!organizing && (
+                            <span className="check">
+                              {done && <Check size={18} />}
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          aria-label={"Edit " + h.name}
+                          disabled={saving || !!error}
+                          onClick={() => open(i)}
+                        >
+                          <PencilLine />
+                        </button>
+                      </div>
+                    );
+                  }}
+                </Groups>
                 {!items.length && (
                   <button
                     className="primary"
@@ -580,8 +630,11 @@ export default function Ritual({ request, logout, owner, db }) {
                 remove
                   ? items.filter((_, i) => i !== id)
                   : id < 0
-                    ? [...items, draft]
-                    : items.map((h, i) => (i === id ? draft : h)),
+                    ? ordered([...items, draft], groups)
+                    : ordered(
+                        items.map((h, i) => (i === id ? draft : h)),
+                        groups,
+                      ),
               );
           }}
         >
@@ -612,15 +665,39 @@ export default function Ritual({ request, logout, owner, db }) {
                   onChange={(e) => edit({ ...draft, name: e.target.value })}
                 />
               </label>
-              Icon
+              <label>
+                Heading
+                <select
+                  value={draft.group}
+                  onChange={(e) => edit({ ...draft, group: e.target.value })}
+                >
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Target (optional)
+                <input
+                  value={draft.goal || ""}
+                  maxLength={45}
+                  placeholder="e.g. 90 min"
+                  onChange={(e) => edit({ ...draft, goal: e.target.value })}
+                />
+              </label>
+              Icon {draft.emoji}
               <div className="choices" role="group" aria-label="Icon">
                 {labels.map((l, i) => (
                   <button
                     type="button"
                     key={l}
                     aria-label={l}
-                    aria-pressed={draft.icon === i}
-                    onClick={() => edit({ ...draft, icon: i })}
+                    aria-pressed={!draft.emoji && draft.icon === i}
+                    onClick={() =>
+                      edit({ ...draft, icon: i, emoji: undefined })
+                    }
                   >
                     <Glyph i={i} />
                   </button>

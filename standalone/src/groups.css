@@ -1,0 +1,157 @@
+.groupTools,
+.dragline {
+  display: flex;
+  align-items: center;
+}
+.groupTools {
+  margin: 12px 0;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #9994;
+}
+.groupTools button {
+  font-size: 13px;
+  padding: 0 9px;
+}
+.groupTools button:last-child {
+  margin-left: auto;
+}
+.groupTools button[aria-pressed="true"] {
+  color: #c94413;
+  background: #ffebe0;
+}
+.habitGroup {
+  margin: 14px 0 24px;
+}
+.dragline {
+  border-radius: 9px;
+}
+.dragline.heading {
+  background: #8881;
+  margin: 0;
+  gap: 0;
+  padding: 0 4px 0 0;
+}
+.dragline h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.dragline h3 button {
+  font-size: 17px;
+  letter-spacing: -0.35px;
+  text-align: left;
+  padding: 0 5px;
+  overflow-wrap: anywhere;
+}
+.dragline h3 svg {
+  width: 15px;
+  flex: none;
+  opacity: 0.6;
+}
+.dragline small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dragline .grip {
+  touch-action: none;
+  cursor: grab;
+  padding: 0;
+  min-width: 36px;
+  min-height: 46px;
+  color: #80848a;
+  user-select: none;
+}
+.dragline.habit .grip {
+  align-self: stretch;
+}
+.dragline .row {
+  flex: 1;
+  min-width: 0;
+}
+.dragline .toggle b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dragline .row > button:last-child {
+  flex-shrink: 0;
+}
+.dragline.target {
+  box-shadow: inset 0 -3px #e86737;
+  background: #ea64291a;
+}
+.dragline.moving {
+  opacity: 0.32;
+}
+.floating {
+  display: flex;
+  align-items: center;
+  padding: 0 22px;
+  height: 100%;
+  border-radius: 12px;
+  color: #fff;
+  background: #282b31;
+  box-shadow: 0 6px 22px #0003;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.customEmoji {
+  background: #98989815;
+  font-size: 22px;
+}
+.help {
+  font-size: 13px;
+  margin: 10px 4px;
+}
+.statsHead {
+  margin: 22px 0 4px;
+}
+dialog select {
+  display: block;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 1px solid #93939377;
+  border-radius: 10px;
+  padding: 11px;
+  width: 100%;
+  margin: 8px 0 16px;
+}
+dialog details {
+  margin: 12px 0;
+}
+dialog details p {
+  margin: 8px;
+}
+@media (max-width: 560px) {
+  .groupTools button {
+    font-size: 12px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .dragline .grip {
+    min-width: 30px;
+  }
+  .dragline .row {
+    gap: 2px;
+  }
+  .dragline .row > button:last-child {
+    width: 37px;
+  }
+  .dragline h3 button {
+    font-size: 16px;
+  }
+  .dragline .glyph {
+    width: 32px;
+    height: 36px;
+    font-size: 19px;
+  }
+  .dragline .toggle {
+    gap: 7px;
+  }
+  .dragline .row b {
+    font-size: 14px;
+  }
+  .dragline .row small {
+    line-height: 1.35;
+  }
+}

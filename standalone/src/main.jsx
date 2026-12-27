@@ -14,14 +14,14 @@ function journal(owner) {
     const table = db.from("ritual_journals");
     if (options.method !== "POST") {
       const { data, error } = await table
-        .select("items,version")
+        .select("items,headings,version")
         .eq("owner", owner)
         .maybeSingle();
       if (error) throw error;
       return Response.json(data ?? { items: null, version: 0 });
     }
-    const { items, version } = JSON.parse(options.body);
-    const row = { owner, items, version: version + 1 };
+    const { items, headings, version } = JSON.parse(options.body);
+    const row = { owner, items, headings, version: version + 1 };
     const query =
       version === 0
         ? table.insert(row)
