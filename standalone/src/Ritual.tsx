@@ -58,6 +58,7 @@ const index = (d: Date) => (d.getDay() + 6) % 7;
 type Habit = {
   id: string;
   group: string;
+  once?: string;
   goal?: string;
   emoji?: string;
   name: string;
@@ -75,6 +76,70 @@ const fresh = (name = "", icon = 0): Habit => ({
   done: [],
   start: key(new Date()),
 });
+const units = [
+  ["", "Check-off only"],
+  ["min", "Time · minutes"],
+  ["hours", "Time · hours"],
+  ["clock", "Time of day"],
+  ["count", "Number"],
+  ["questions", "Questions"],
+  ["g", "Grams"],
+  ["litres", "Litres"],
+  ["ml", "Millilitres"],
+  ["days/week", "Days per week"],
+  ["times/week", "Times per week"],
+  ["custom", "Custom text"],
+];
+function parseGoal(goal = "") {
+  const blank = { unit: "", amount: "", upper: "" };
+  if (!goal || goal === "Daily") return blank;
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(goal))
+    return { ...blank, unit: "clock", amount: goal };
+  if (["Once/week", "Twice/week"].includes(goal))
+    return {
+      ...blank,
+      unit: "times/week",
+      amount: goal === "Once/week" ? "1" : "2",
+    };
+  const m = goal.match(
+    /^(\d+(?:\.\d+)?)(?:[–-](\d+(?:\.\d+)?))? (min|hours?|questions?|g|litres?|ml|days?\/week|times?\/week)$/,
+  );
+  if (m)
+    return {
+      amount: m[1],
+      upper: m[2] || "",
+      unit:
+        (
+          {
+            hour: "hours",
+            question: "questions",
+            litre: "litres",
+            "day/week": "days/week",
+            "time/week": "times/week",
+          } as Record<string, string>
+        )[m[3]] || m[3],
+    };
+  if (/^\d+$/.test(goal)) return { ...blank, unit: "count", amount: goal };
+  return { ...blank, unit: "custom", amount: goal };
+}
+function goalText({ amount, unit, upper }: ReturnType<typeof parseGoal>) {
+  if (!unit) return "";
+  if (["custom", "clock", "count"].includes(unit)) return amount.trim();
+  const suffix =
+    Number(amount) === 1 && !upper
+      ? (
+          {
+            hours: "hour",
+            questions: "question",
+            litres: "litre",
+            "days/week": "day/week",
+            "times/week": "time/week",
+          } as Record<string, string>
+        )[unit] || unit
+      : unit;
+  return amount + (upper ? "–" + upper : "") + " " + suffix;
+}
+
 function Glyph({ i }: { i: number }) {
   const Icon = icons[i];
   return (
@@ -96,6 +161,15 @@ export default function Ritual({ request, logout, owner, db }) {
     [remove, ask] = useState(false),
     [template, hint] = useState(false);
   const [groups, setGroups] = useState([initial]);
+  const [repeat, changeRepeat] = useState("daily");
+  const [target, changeTarget] = useState(parseGoal());
+  const weekly = target.unit.endsWith("/week");
+  const whole = weekly || ["count", "questions"].includes(target.unit);
+  const valid =
+    !!draft.name.trim() &&
+    (repeat === "once" ? !!draft.once : draft.days.length > 0) &&
+    (!target.unit || !!target.amount.trim()) &&
+    (!weekly || Number(target.amount) === draft.days.length);
   const [month, period] = useState(false);
   const account = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null),
@@ -169,7 +243,11 @@ export default function Ritual({ request, logout, owner, db }) {
       )
     : week.map((i) => shift(date, i - index(date)));
   const list = (d: Date) =>
-    items.filter((h) => h.start <= key(d) && h.days.includes(index(d)));
+    items.filter((h) =>
+      h.once
+        ? h.once === key(d)
+        : h.start <= key(d) && h.days.includes(index(d)),
+    );
   const count = (d: Date) =>
     list(d).filter((h) => h.done.includes(key(d))).length;
   const rows = list(date),
@@ -218,6 +296,14 @@ export default function Ritual({ request, logout, owner, db }) {
   }
   function open(i = -1, group = groups[0].id) {
     select(i);
+    changeRepeat(
+      items[i]?.once
+        ? "once"
+        : items[i]?.days.length < 7
+          ? "selected"
+          : "daily",
+    );
+    changeTarget(parseGoal(items[i]?.goal));
     edit(items[i] ?? { ...fresh(), group });
     ask(false);
     dialog.current?.showModal();
@@ -565,11 +651,20 @@ export default function Ritual({ request, logout, owner, db }) {
                               {h.goal && h.goal !== "Daily"
                                 ? h.goal + " · "
                                 : ""}
-                              {h.days.length === 7
-                                ? "Every day"
-                                : names
-                                    .filter((_, j) => h.days.includes(j))
-                                    .join(", ")}
+                              {h.once
+                                ? "Once · " +
+                                  new Date(
+                                    h.once + "T12:00:00",
+                                  ).toLocaleDateString("en-GB", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })
+                                : h.days.length === 7
+                                  ? "Every day"
+                                  : names
+                                      .filter((_, j) => h.days.includes(j))
+                                      .join(", ")}
                             </small>
                           </b>
                           {!organizing && (
@@ -625,14 +720,15 @@ export default function Ritual({ request, logout, owner, db }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (draft.name.trim() && draft.days.length)
+            const updated = { ...draft, goal: goalText(target) };
+            if (remove || valid)
               save(
                 remove
                   ? items.filter((_, i) => i !== id)
                   : id < 0
-                    ? ordered([...items, draft], groups)
+                    ? ordered([...items, updated], groups)
                     : ordered(
-                        items.map((h, i) => (i === id ? draft : h)),
+                        items.map((h, i) => (i === id ? updated : h)),
                         groups,
                       ),
               );
@@ -679,14 +775,153 @@ export default function Ritual({ request, logout, owner, db }) {
                 </select>
               </label>
               <label>
-                Target (optional)
-                <input
-                  value={draft.goal || ""}
-                  maxLength={45}
-                  placeholder="e.g. 90 min"
-                  onChange={(e) => edit({ ...draft, goal: e.target.value })}
-                />
+                Repeat
+                <select
+                  value={repeat}
+                  onChange={(e) => {
+                    const mode = e.target.value;
+                    changeRepeat(mode);
+                    if (mode !== "selected" && weekly)
+                      changeTarget(parseGoal());
+                    edit({
+                      ...draft,
+                      once:
+                        mode === "once"
+                          ? draft.once || key(new Date())
+                          : undefined,
+                      days:
+                        mode === "selected"
+                          ? items[id]?.days.length < 7
+                            ? items[id].days
+                            : []
+                          : week,
+                    });
+                  }}
+                >
+                  <option value="daily">Every day</option>
+                  <option value="selected">Selected weekdays</option>
+                  <option value="once">One time</option>
+                </select>
               </label>
+              {repeat === "once" && (
+                <label>
+                  Date
+                  <input
+                    type="date"
+                    required
+                    value={draft.once || ""}
+                    onChange={(e) => edit({ ...draft, once: e.target.value })}
+                  />
+                </label>
+              )}
+              {repeat === "selected" && (
+                <>
+                  {" "}
+                  <div
+                    className="choices"
+                    role="group"
+                    aria-label="Repeat days"
+                  >
+                    {names.map((l, i) => (
+                      <button
+                        key={l}
+                        type="button"
+                        aria-label={l}
+                        aria-pressed={draft.days.includes(i)}
+                        onClick={() =>
+                          edit({
+                            ...draft,
+                            days: draft.days.includes(i)
+                              ? draft.days.filter((x) => x !== i)
+                              : [...draft.days, i],
+                          })
+                        }
+                      >
+                        {l[0]}
+                      </button>
+                    ))}
+                  </div>
+                  {!draft.days.length && (
+                    <p role="status">Select at least one day.</p>
+                  )}
+                </>
+              )}
+              {items[id]?.done.length > 0 && (
+                <p>Changing the schedule can change past totals.</p>
+              )}
+              <label>
+                Target
+                <select
+                  value={target.unit}
+                  onChange={(e) => {
+                    const unit = e.target.value;
+                    if (unit.endsWith("/week") && repeat === "daily") {
+                      changeRepeat("selected");
+                      edit({ ...draft, days: [] });
+                    }
+                    changeTarget({ ...parseGoal(), unit });
+                  }}
+                >
+                  {units
+                    .filter(([v]) => repeat !== "once" || !v.endsWith("/week"))
+                    .map(([v, label]) => (
+                      <option value={v} key={v}>
+                        {label}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {target.unit && (
+                <div style={{ display: "flex", gap: 12 }}>
+                  <label style={{ flex: 1, minWidth: 0 }}>
+                    {target.unit === "clock"
+                      ? "Time"
+                      : target.unit === "custom"
+                        ? "Target text"
+                        : "Amount"}
+                    <input
+                      key={target.unit}
+                      required
+                      type={
+                        target.unit === "clock"
+                          ? "time"
+                          : target.unit === "custom"
+                            ? "text"
+                            : "number"
+                      }
+                      min={whole ? 1 : 0.001}
+                      max={weekly ? 7 : undefined}
+                      step={whole ? 1 : "any"}
+                      maxLength={45}
+                      value={target.amount}
+                      onChange={(e) =>
+                        changeTarget({ ...target, amount: e.target.value })
+                      }
+                    />
+                  </label>
+                  {target.unit === "hours" && (
+                    <label style={{ flex: 1, minWidth: 0 }}>
+                      Max (optional)
+                      <input
+                        type="number"
+                        step="any"
+                        min={Number(target.amount) || 0.001}
+                        value={target.upper}
+                        placeholder="e.g. 9"
+                        onChange={(e) =>
+                          changeTarget({ ...target, upper: e.target.value })
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              {weekly && (
+                <p role="status">
+                  Choose {target.amount || "the matching number of"} repeat days
+                  above. Each day counts once.
+                </p>
+              )}
               Icon {draft.emoji}
               <div className="choices" role="group" aria-label="Icon">
                 {labels.map((l, i) => (
@@ -703,31 +938,6 @@ export default function Ritual({ request, logout, owner, db }) {
                   </button>
                 ))}
               </div>
-              Repeat
-              <div className="choices" role="group" aria-label="Repeat days">
-                {names.map((l, i) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-label={l}
-                    aria-pressed={draft.days.includes(i)}
-                    onClick={() =>
-                      edit({
-                        ...draft,
-                        days: draft.days.includes(i)
-                          ? draft.days.filter((x) => x !== i)
-                          : [...draft.days, i],
-                      })
-                    }
-                  >
-                    {l[0]}
-                  </button>
-                ))}
-              </div>
-              {!draft.days.length && (
-                <p role="status">Select at least one day.</p>
-              )}
-              {id >= 0 && <p>Changing days also updates previous totals.</p>}
             </>
           )}
           <div className="heading">
@@ -739,7 +949,7 @@ export default function Ritual({ request, logout, owner, db }) {
             )}
             <button
               className="primary"
-              disabled={saving || !draft.days.length || !draft.name.trim()}
+              disabled={saving || (!remove && !valid)}
             >
               {saving
                 ? "Saving…"
